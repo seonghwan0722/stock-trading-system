@@ -38,6 +38,11 @@ ENV/
 .env.local
 
 # Database
+# Personal portfolio exports
+나의 투자 포트폴리오.html
+*.portfolio.local.html
+*.portfolio.local.json
+
 *.db
 *.sqlite
 *.sqlite3

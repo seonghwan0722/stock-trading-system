@@ -15,10 +15,33 @@ const emptyState = document.getElementById('emptyState');
 // 초기화
 document.addEventListener('DOMContentLoaded', () => {
     setupSearchInput();
+    const yearSelect = document.getElementById('sampleYear');
+    for (const year of [...sampleYears].reverse()) {
+        yearSelect.add(new Option(year + '년', year));
+    }
+    document.getElementById('openSample').addEventListener('click', showSample);
+    yearSelect.addEventListener('change', showSample);
 });
+
+function showSample() {
+    selectedStock = null;
+    clearTimeout(searchTimeout);
+    searchInput.value = '';
+    hideAutocomplete();
+    hideError();
+    hideLoading();
+    emptyState.style.display = 'none';
+    document.getElementById('sampleYearControl').hidden = false;
+    displayReport(getSampleReport(Number(document.getElementById('sampleYear').value)));
+}
 
 // 검색 입력 설정
 function setupSearchInput() {
+    if (location.protocol === 'file:') {
+        searchInput.disabled = true;
+        searchInput.placeholder = '실제 종목 검색은 서버 실행 후 이용할 수 있습니다.';
+        return;
+    }
     searchInput.addEventListener('input', (e) => {
         const query = e.target.value.trim();
 
@@ -49,6 +72,7 @@ async function searchStocks(query) {
         const response = await fetch(`${API_BASE}/stocks/search?q=${encodeURIComponent(query)}&limit=20`);
         const data = await response.json();
 
+        if (query !== searchInput.value.trim()) return;
         if (data.success && data.data.length > 0) {
             displayAutocomplete(data.data);
         } else {
@@ -81,6 +105,7 @@ function hideAutocomplete() {
 // 종목 선택
 async function selectStock(stock) {
     selectedStock = stock;
+    document.getElementById('sampleYearControl').hidden = true;
     hideAutocomplete();
     searchInput.value = `${stock.company_name} (${stock.stock_code})`;
 
@@ -90,6 +115,7 @@ async function selectStock(stock) {
 
 // 재무제표 데이터 로드
 async function loadFinancialData(corpCode) {
+    const requestedStock = selectedStock;
     showLoading();
     hideError();
     emptyState.style.display = 'none';
@@ -108,30 +134,35 @@ async function loadFinancialData(corpCode) {
 
         const data = await response.json();
 
+        if (requestedStock !== selectedStock) return;
         if (data.success) {
-            displayCompanyInfo(data.company, data.year);
-            displayMetrics(data.metrics);
-            displayRatios(data.ratios);
-            displayFinancialStatements(data.financials);
-
-            companySection.style.display = 'block';
+            displayReport(data);
         } else {
             showError(data.message || '재무제표를 불러올 수 없습니다.');
         }
     } catch (error) {
+        if (requestedStock !== selectedStock) return;
         console.error('Load financial data error:', error);
         showError('데이터를 불러오는 중 오류가 발생했습니다.');
     } finally {
-        hideLoading();
+        if (requestedStock === selectedStock) hideLoading();
     }
+}
+
+function displayReport(data) {
+    displayCompanyInfo(data.company, data.year);
+    displayMetrics(data.metrics);
+    displayRatios(data.ratios);
+    displayFinancialStatements(data.financials);
+    companySection.style.display = 'block';
 }
 
 // 회사 정보 표시
 function displayCompanyInfo(company, year) {
     document.getElementById('companyName').textContent = company.corp_name;
-    document.getElementById('stockCode').textContent = selectedStock.stock_code;
-    document.getElementById('marketType').textContent = selectedStock.market_type;
-    document.getElementById('lastUpdate').textContent = `${year}년 사업보고서`;
+    document.getElementById('stockCode').textContent = selectedStock?.stock_code ?? '—';
+    document.getElementById('marketType').textContent = selectedStock?.market_type ?? '샘플';
+    document.getElementById('lastUpdate').textContent = year + (selectedStock ? '년 사업보고서' : '년 예시 데이터');
 }
 
 // 주요 지표 표시
@@ -171,15 +202,15 @@ function displayRatios(ratios) {
         { key: 'gross_margin', label: '매출총이익률', unit: '%' },
         { key: 'operating_margin', label: '영업이익률', unit: '%' },
         { key: 'net_margin', label: '순이익률', unit: '%' },
-        { key: 'debt_ratio', label: '부채비율', unit: '%' },
+        { key: 'debt_ratio', label: '총자산 대비 부채', unit: '%' },
         { key: 'equity_ratio', label: '자기자본비율', unit: '%' },
         { key: 'current_ratio', label: '유동비율', unit: '%' },
-        { key: 'debt_to_equity', label: '부채자본비율', unit: '' }
+        { key: 'debt_to_equity', label: '자기자본 대비 부채', unit: '배' }
     ];
 
     ratiosGrid.innerHTML = ratioItems.map(ratio => {
-        const value = ratios[ratio.key] || 0;
-        const formatted = value.toFixed(2);
+        const value = ratios[ratio.key];
+        const formatted = Number.isFinite(value) ? value.toFixed(2) : '—';
 
         return `
             <div class="metric-card">
@@ -195,14 +226,29 @@ function displayRatios(ratios) {
 
 // 재무제표 표시
 function displayFinancialStatements(financials) {
-    // 간단히 표시 (실제로는 더 상세하게 구현 필요)
-    const balanceTable = document.getElementById('balanceTable');
-    const incomeTable = document.getElementById('incomeTable');
-    const cashflowTable = document.getElementById('cashflowTable');
-
-    balanceTable.innerHTML = '<p>재무상태표 데이터 표시 (구현 중)</p>';
-    incomeTable.innerHTML = '<p>손익계산서 데이터 표시 (구현 중)</p>';
-    cashflowTable.innerHTML = '<p>현금흐름표 데이터 표시 (구현 중)</p>';
+    const groups = { balanceTable: ['BS'], incomeTable: ['IS', 'CIS'], cashflowTable: ['CF'] };
+    for (const [id, codes] of Object.entries(groups)) {
+        const container = document.getElementById(id);
+        const accounts = (financials?.list ?? []).filter(row => codes.includes(row.sj_div));
+        if (!accounts.length) {
+            container.textContent = '표시할 계정이 없습니다.';
+            continue;
+        }
+        const table = document.createElement('table');
+        const header = table.createTHead().insertRow();
+        for (const title of ['계정', '당기 금액', '통화']) {
+            header.appendChild(document.createElement('th')).textContent = title;
+        }
+        const body = table.createTBody();
+        for (const account of accounts) {
+            const row = body.insertRow();
+            row.insertCell().textContent = account.account_nm;
+            const amount = String(account.thstrm_amount ?? '').replaceAll(',', '').trim();
+            row.insertCell().textContent = /^-?\d+$/.test(amount) ? BigInt(amount).toLocaleString('ko-KR') : amount || '—';
+            row.insertCell().textContent = account.currency || '—';
+        }
+        container.replaceChildren(table);
+    }
 }
 
 // 탭 전환
@@ -216,7 +262,7 @@ function showTab(tabName) {
     });
 
     // 선택된 탭 활성화
-    event.target.classList.add('active');
+    document.querySelector(`.tab[aria-controls="${tabName}Tab"]`).classList.add('active');
     document.getElementById(`${tabName}Tab`).classList.add('active');
 }
 

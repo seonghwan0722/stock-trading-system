@@ -21,6 +21,9 @@
             box-shadow: 0 2px 8px rgba(0,0,0,0.1);
         }
 
+        .sample-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
+        .sample-controls button, #sampleYear { padding: 8px 12px; border: 1px solid #60748a; border-radius: 5px; background: white; color: #22384f; cursor: pointer; }
+
         .search-input-wrapper {
             position: relative;
             max-width: 600px;
@@ -313,6 +316,7 @@
             <div style="display: flex; gap: 15px; align-items: center;">
                 <a href="index.html" style="text-decoration: none; color: #555; padding: 8px 16px; border-radius: 5px; transition: background 0.3s;">🏠 홈</a>
                 <a href="dart_analysis.html" style="text-decoration: none; color: white; background: #007bff; padding: 8px 16px; border-radius: 5px;">📊 DART 분석</a>
+                <a href="portfolio.html" style="color:#185442;align-self:center;">내 포트폴리오</a>
                 <a href="strategy-config.html" style="text-decoration: none; color: #555; padding: 8px 16px; border-radius: 5px; transition: background 0.3s;">⚙️ 전략 설정</a>
                 <a href="user_settings.html" style="text-decoration: none; color: #555; padding: 8px 16px; border-radius: 5px; transition: background 0.3s;">👤 사용자 설정</a>
             </div>
@@ -325,6 +329,10 @@
         <!-- 종목 검색 섹션 -->
         <div class="search-section">
             <h2>종목 검색</h2>
+            <div class="sample-controls">
+                <button type="button" id="openSample">다온제조 샘플 보기</button>
+                <span>API 키 없이 가상 기업의 3개년 예시 데이터를 볼 수 있습니다.</span>
+            </div>
             <p style="color: #666; margin-bottom: 20px;">
                 회사명, 종목코드, 또는 초성으로 검색하세요 (예: 삼성전자, 005930, ㅅㅅㅈㅈ)
             </p>
@@ -348,6 +356,7 @@
             <!-- 회사 헤더 -->
             <div class="company-header">
                 <div class="company-name" id="companyName"></div>
+                <label id="sampleYearControl" hidden>샘플 회계연도 <select id="sampleYear"></select></label>
                 <div class="company-info">
                     <div class="info-item">
                         <span class="info-label">종목코드</span>
@@ -366,11 +375,11 @@
 
             <!-- 탭 네비게이션 -->
             <div class="tabs">
-                <button class="tab active" onclick="showTab('overview')">개요</button>
-                <button class="tab" onclick="showTab('balance')">재무상태표</button>
-                <button class="tab" onclick="showTab('income')">손익계산서</button>
-                <button class="tab" onclick="showTab('cashflow')">현금흐름표</button>
-                <button class="tab" onclick="showTab('ratios')">재무비율</button>
+                <button class="tab active" aria-controls="overviewTab" onclick="showTab('overview')">개요</button>
+                <button class="tab" aria-controls="balanceTab" onclick="showTab('balance')">재무상태표</button>
+                <button class="tab" aria-controls="incomeTab" onclick="showTab('income')">손익계산서</button>
+                <button class="tab" aria-controls="cashflowTab" onclick="showTab('cashflow')">현금흐름표</button>
+                <button class="tab" aria-controls="ratiosTab" onclick="showTab('ratios')">재무비율</button>
             </div>
 
             <!-- 개요 탭 -->
@@ -421,6 +430,7 @@
         </div>
     </div>
 
+    <script src="dart_sample.js"></script>
     <script src="dart_analysis.js"></script>
 </body>
 </html>
